@@ -1,0 +1,84 @@
+@import "tailwindcss";
+@import "basecoat-css";
+@source "./**/*.ts";
+@source "../static/index.html";
+
+@layer components {
+  .page {
+    @apply mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-4;
+  }
+  .board {
+    @apply block w-full rounded-md select-none;
+  }
+  .board-wood {
+    fill: #dcb36b;
+  }
+  .board-line {
+    fill: none;
+    stroke: #4a3a22;
+    stroke-width: 0.04;
+    stroke-linecap: square;
+  }
+  .board-star {
+    fill: #4a3a22;
+  }
+  .board-label {
+    fill: #6b5330;
+    font-size: 0.45px;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .stone-black {
+    fill: #17181a;
+  }
+  .stone-white {
+    fill: #fafaf7;
+    stroke: #6b5a40;
+    stroke-width: 0.03;
+  }
+  .last-on-black {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 0.07;
+  }
+  .last-on-white {
+    fill: none;
+    stroke: #17181a;
+    stroke-width: 0.07;
+  }
+  .board-mismatch {
+    fill: #dc262640;
+    stroke: #dc2626;
+    stroke-width: 0.08;
+  }
+
+  /* Drawn over the camera image */
+  .overlay {
+    @apply absolute inset-0 size-full;
+  }
+  .overlay-grid {
+    fill: none;
+    stroke: #22d3ee;
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+  }
+  .overlay-stone {
+    fill: none;
+    stroke-width: 3;
+    vector-effect: non-scaling-stroke;
+  }
+  .overlay-stone[data-color="1"] {
+    stroke: #22c55e;
+  }
+  .overlay-stone[data-color="2"] {
+    stroke: #f43f5e;
+  }
+  .overlay-corner {
+    fill: #22d3ee40;
+    stroke: #22d3ee;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+    cursor: grab;
+    touch-action: none;
+  }
+}
