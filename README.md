@@ -99,12 +99,11 @@ this, set `RECORDER_KEY` to a passphrase and enter the same one in the settings
 ### 2. The app (GitHub Pages)
 
 1. In the repository settings, set **Pages > Source** to **GitHub Actions**.
-2. Under **Secrets and variables > Actions > Variables**, add `GOCAM_API_URL`
-   with the URL of the Worker.
-3. Push to `main`, or run the _Pages_ workflow again.
+2. Push to `main`, or run the _Pages_ workflow again.
 
-Without `GOCAM_API_URL` the app still records games, but only on the device. The
-URL can also be set per device in the settings.
+The app uses the server set in `.github/workflows/pages.yml`. In a fork, change
+it there or set the repository variable `GOCAM_API_URL` to the URL of your
+Worker. The URL can also be set per device in the settings.
 
 ## Privacy
 

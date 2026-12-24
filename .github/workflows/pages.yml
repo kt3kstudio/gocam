@@ -23,7 +23,7 @@ jobs:
       - run: deno task test
       - run: deno task build
         env:
-          GOCAM_API_URL: ${{ vars.GOCAM_API_URL }}
+          GOCAM_API_URL: ${{ vars.GOCAM_API_URL || 'https://gocam.kt3k.workers.dev' }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
