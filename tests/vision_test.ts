@@ -56,7 +56,7 @@ Deno.test("does not detect a board where there is none", () => {
     azimuth: 0,
     offset: { x: 60, y: 0 },
   })
-  assertEquals(detectBoard(frame, 19), undefined)
+  assertEquals(detectBoard(frame), undefined)
 })
 
 Deno.test("does not see many stones in a hand", () => {

@@ -13,7 +13,7 @@ import { moveName, pointName, speak, stopSpeaking } from "../speech.ts"
 import { loadLocal, saveLocal, settings } from "../store.ts"
 import { push, type SyncStatus, syncStatus } from "../sync.ts"
 import { Classifier, UNKNOWN } from "../vision/classify.ts"
-import { detectBoard, refineCorners } from "../vision/detect.ts"
+import { detectBoard, refineCorners, SIZES } from "../vision/detect.ts"
 import {
   type Corners,
   type Frame,
@@ -29,7 +29,7 @@ const FRAME_MS = 150
 /** Interval of the automatic board search */
 const SEARCH_MS = 700
 /** Interval of following small movements of the camera */
-const FOLLOW_MS = 3000
+const FOLLOW_MS = 5000
 
 const SYNC_TEXT: Record<SyncStatus, string> = {
   off: "端末のみに保存",
@@ -68,6 +68,12 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
           <svg class="overlay" preserveAspectRatio="xMidYMid meet"></svg>
         </div>
         <p class="status" role="status">カメラを起動しています…</p>
+        <div class="field" data-orientation="horizontal">
+          <label for="size">碁盤の大きさ</label>
+          <select class="select" id="size">${
+    SIZES.map((n) => `<option value="${n}">${n}路</option>`).join("")
+  }</select>
+        </div>
         <div class="calibration flex flex-wrap gap-2">
           <button type="button" class="btn start" disabled>この位置で記録する</button>
           <button type="button" class="btn rotate" data-variant="outline" disabled>向きを回す</button>
@@ -121,11 +127,15 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
   const video = query<HTMLVideoElement>("video")!
   const overlay = el.querySelector<SVGSVGElement>(".overlay")!
   const camera = new Camera(video)
-  const tracker = new Tracker(game.size)
+  let tracker = new Tracker(game.size)
 
   let recording = false
   /** The corners are placed by hand: do not search the board */
   let manual = false
+  /** The size was chosen by hand: do not detect it */
+  let sizeChosen = game.moves.length > 0
+  /** Whether the lines of the board are light, once it is known */
+  let lightLines: boolean | undefined
   let corners: Corners | undefined
   let frameSize = { width: 0, height: 0 }
   let classifier: Classifier | undefined
@@ -158,6 +168,9 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
       ? `${n}手目　${moveName(game, n - 1)}　→ ${turn}`
       : `${turn}から始まります`
     query<HTMLButtonElement>(".undo")!.disabled = n === 0
+    const size = query<HTMLSelectElement>("#size")!
+    size.value = String(game.size)
+    size.disabled = n > 0
   }
 
   const update = (changes: Partial<Game>) => {
@@ -177,6 +190,14 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
     push(id)
     tracker.setGame(game)
     renderGame()
+  }
+
+  /** Only possible before the first move. The setup has to be read again. */
+  const setSize = (size: number) => {
+    if (size === game.size || game.moves.length > 0) return
+    tracker = new Tracker(size)
+    mismatch = []
+    update({ size, setup: { b: [], w: [] }, first: "b" })
   }
 
   const addMoves = (moves: string[]) => {
@@ -257,9 +278,13 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
 
   const search = (frame: Frame) => {
     lastSearch = Date.now()
-    const found = detectBoard(frame, game.size)
-    if (found) setCorners(found.corners, frame)
-    else {
+    const fixed = sizeChosen || game.moves.length > 0
+    const found = detectBoard(frame, fixed ? [game.size] : SIZES)
+    if (found) {
+      setSize(found.size)
+      lightLines = found.light
+      setCorners(found.corners, frame)
+    } else {
       status(
         "碁盤を探しています。碁盤全体が映るようにしてください。斜めからでも構いません。",
       )
@@ -318,7 +343,7 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
   const followCamera = (frame: Frame) => {
     lastFollow = Date.now()
     if (!corners) return
-    const r = refineCorners(frame, corners, game.size, 3)
+    const r = refineCorners(frame, corners, game.size, 3, lightLines)
     const moved = Math.max(
       ...r.corners.map((p, i) =>
         Math.hypot(p.x - corners![i].x, p.y - corners![i].y)
@@ -410,7 +435,9 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
     drag = undefined
     const frame = camera.capture()
     if (frame && corners) {
-      setCorners(refineCorners(frame, corners, game.size).corners, frame)
+      const r = refineCorners(frame, corners, game.size)
+      lightLines = r.light
+      setCorners(r.corners, frame)
     }
   }
   overlay.addEventListener("pointerup", endDrag)
@@ -420,8 +447,18 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
   on("click", ".rotate", () => {
     if (corners) setCorners(rotate(corners, 1))
   })
+  on("change", "#size", () => {
+    sizeChosen = true
+    manual = false
+    lastSearch = 0
+    setSize(Number(query<HTMLSelectElement>("#size")!.value))
+    // The grid is different now, so it has to be found and confirmed again
+    setRecording(false)
+    setCorners(undefined)
+  })
   on("click", ".search", () => {
     manual = false
+    sizeChosen = false
     lastSearch = 0
     setCorners(undefined)
   })

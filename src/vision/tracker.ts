@@ -8,6 +8,8 @@ const MOVE_MS = 600
 const UNDO_MS = 4000
 /** How long the board has to be inexplicable until it is reported */
 const MISMATCH_MS = 6000
+/** This many unreadable points are ignored: they tell nothing */
+const MAX_UNKNOWN = 2
 /** Upper limit of moves recorded at once, e.g. after a long occlusion */
 const MAX_MOVES = 6
 
@@ -112,7 +114,8 @@ export class Tracker {
     this.#seen.forEach((v, p) => {
       if (v !== pos.stones[p] && pending.get(p) !== v) res.push(p)
     })
-    return res
+    const known = res.filter((p) => this.#seen[p] !== UNKNOWN)
+    return res.length - known.length <= MAX_UNKNOWN ? known : res
   }
 
   /**

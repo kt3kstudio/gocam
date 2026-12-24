@@ -96,6 +96,20 @@ Deno.test("waits while a hand hides stones", () => {
   assertEquals(t.moves, "cc gg dd ff hh")
 })
 
+Deno.test("is not blocked by a few unreadable points", () => {
+  const t = new Table()
+  const view = t.board.slice()
+  view[at(8, 8)] = UNKNOWN
+  t.wait(1000, view)
+  view[at(2, 2)] = 1
+  t.wait(1000, view)
+  assertEquals(t.moves, "cc")
+  // A stone there is recorded once it can be read
+  view[at(8, 8)] = 2
+  t.wait(1000, view)
+  assertEquals(t.moves, "cc ii")
+})
+
 Deno.test("handles captures even if the stones are removed late", () => {
   // White at the corner has one liberty left
   const t = new Table(newGame([at(1, 0), at(0, 0)]))

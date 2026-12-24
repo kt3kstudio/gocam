@@ -12,14 +12,17 @@ time. It is a PWA: open it on a phone, point the phone at the board, and play.
 - **Works offline.** Games are stored on the device first and synchronized when
   the connection is back.
 
-19x19, 13x13 and 9x9 boards are supported. The user interface is in Japanese.
+19x19, 13x13 and 9x9 boards are supported. Boards may have any distinct color,
+with dark or light lines; gray and white ones cannot be told from the stones.
+The user interface is in Japanese.
 
 ## Recording a game
 
 1. Fix the phone with a stand so that the whole board is visible. Looking down
    at 40 degrees or more works best. Avoid lamps reflecting on the board.
 2. Enter the players and press 「カメラを開く」.
-3. Check that the blue grid lies on the lines of the board. If it does not, drag
+3. The size of the board is detected. It can be changed until the first move.
+   Check that the blue grid lies on the lines of the board. If it does not, drag
    the four circles to the outermost **line crossings** (not to the edge of the
    wood). The corner marked "1" becomes the top-left of the record;
    「向きを回す」 rotates it.
@@ -79,11 +82,11 @@ build on a phone, use an HTTPS tunnel.
 The _Worker_ workflow deploys the server whenever it changes on `main`. It needs
 these repository secrets (**Settings > Secrets and variables > Actions**):
 
-| Secret                  | Value                                                         |
-| ----------------------- | ------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`  | An API token made from the "Edit Cloudflare Workers" template |
-| `CLOUDFLARE_ACCOUNT_ID` | The account ID shown in the Cloudflare dashboard              |
-| `RECORDER_KEY`          | Optional, see below                                           |
+| Secret                  | Value                                                               |
+| ----------------------- | ------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | An account API token with the "Edit Cloudflare Workers" permissions |
+| `CLOUDFLARE_ACCOUNT_ID` | The account ID shown in the Cloudflare dashboard                    |
+| `RECORDER_KEY`          | Optional, see below                                                 |
 
 The log of the workflow shows the URL of the Worker, such as
 `https://gocam.example.workers.dev`. The Durable Objects are created by the

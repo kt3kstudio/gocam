@@ -56,19 +56,9 @@ export function Home({ el, on, query, onUnmount }: Context) {
             <label for="white">白番</label>
             <input class="input" id="white" name="white" maxlength="30" autocomplete="off">
           </div>
-          <div class="grid grid-cols-2 gap-4">
-            <div class="field">
-              <label for="size">碁盤</label>
-              <select class="select w-full" id="size" name="size">
-                <option value="19">19路</option>
-                <option value="13">13路</option>
-                <option value="9">9路</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="komi">コミ</label>
-              <input class="input" id="komi" name="komi" type="number" step="0.5" min="-100" max="100" value="6.5" required>
-            </div>
+          <div class="field">
+            <label for="komi">コミ</label>
+            <input class="input" id="komi" name="komi" type="number" step="0.5" min="-100" max="100" value="6.5" required>
           </div>
         </section>
         <footer><button type="submit" class="btn w-full">カメラを開く</button></footer>
@@ -182,7 +172,6 @@ export function Home({ el, on, query, onUnmount }: Context) {
     const { game } = createLocalGame({
       black: String(data.get("black")).trim(),
       white: String(data.get("white")).trim(),
-      size: Number(data.get("size")),
       komi: Number(data.get("komi")),
     })
     location.hash = `#/record/${game.id}`

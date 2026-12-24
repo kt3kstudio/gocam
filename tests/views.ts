@@ -9,7 +9,7 @@ export function maxError(a: Corners, b: { x: number; y: number }[]) {
 }
 
 /** The detected orientation is relative to the image, so try all rotations. */
-function cornerError(a: Corners, b: { x: number; y: number }[]) {
+export function cornerError(a: Corners, b: { x: number; y: number }[]) {
   return Math.min(
     ...[0, 1, 2, 3].map((r) =>
       maxError(a, [0, 1, 2, 3].map((i) => b[(i + r) % 4]))
@@ -42,8 +42,9 @@ export function testViews(size: number) {
       const picture = () => cache ??= render(scene)
       Deno.test(`detects the grid: ${name}`, () => {
         const { frame, corners } = picture()
-        const r = detectBoard(frame, size)
+        const r = detectBoard(frame)
         assert(r, "not detected")
+        assertEquals(r.size, size)
         const e = cornerError(r.corners, corners)
         assert(e < 5, `error ${e.toFixed(1)}px, score ${r.score}`)
       })

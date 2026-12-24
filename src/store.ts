@@ -18,12 +18,14 @@ function randomId(length: number): string {
 }
 
 export function createLocalGame(
-  options: Pick<Game, "size" | "black" | "white" | "komi">,
+  options: Pick<Game, "black" | "white" | "komi">,
 ): LocalGame {
   const now = Date.now()
   const local: LocalGame = {
     game: {
       id: randomId(14),
+      // Replaced as soon as the camera sees the board
+      size: 19,
       ...options,
       setup: { b: [], w: [] },
       first: "b",

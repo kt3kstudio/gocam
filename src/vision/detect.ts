@@ -16,7 +16,19 @@ import {
 /** Width of the image on which grid lines are searched */
 const WORK_WIDTH = 800
 
-/** How strongly each pixel looks like a part of a thin dark line (0..1) */
+/** Board sizes which can be told apart automatically */
+export const SIZES = [19, 13, 9]
+
+export interface Detection {
+  corners: Corners
+  size: number
+  /** How well the grid fits to the image */
+  score: number
+  /** True if the lines are lighter than the board */
+  light: boolean
+}
+
+/** How strongly each pixel looks like a part of a thin line (0..1) */
 export interface LineMap {
   data: Float32Array
   width: number
@@ -52,7 +64,8 @@ function boxMean(src: Float32Array, w: number, h: number, r: number) {
   return out
 }
 
-export function createLineMap(frame: Frame): LineMap {
+/** @param light Search light lines on a dark board instead of dark ones */
+function createLineMap(frame: Frame, light: boolean): LineMap {
   const scale = Math.min(1, WORK_WIDTH / Math.max(frame.width, frame.height))
   const width = Math.round(frame.width * scale)
   const height = Math.round(frame.height * scale)
@@ -74,12 +87,13 @@ export function createLineMap(frame: Frame): LineMap {
       for (let v = y0; v < y1; v++) {
         for (let u = x0; u < x1; u++) {
           const i = (v * frame.width + u) * 4
-          sum += data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11
+          sum += (data[i] + data[i + 1] + data[i + 2]) / 3
         }
       }
       gray[y * width + x] = sum / ((y1 - y0) * (x1 - x0))
     }
   }
+  if (light) gray.forEach((v, i) => gray[i] = 255 - v)
   // A line is darker than the pixels on *both* sides of it. This rejects
   // step edges such as the outlines of stones and of the board.
   const smooth = boxMean(gray, width, height, 1)
@@ -188,23 +202,67 @@ function refineInMap(
 }
 
 /**
+ * Tries all positions within the radius, first of the whole grid and then of
+ * each corner. Greedy steps of this length would end on other lines.
+ */
+function searchAround(
+  m: LineMap,
+  corners: Corners,
+  size: number,
+  radius: number,
+): Corners {
+  let best = corners
+  let bestScore = gridScore(m, gridHomography(corners, size), size)
+  for (const which of [[0, 1, 2, 3], [0], [1], [2], [3]]) {
+    const from = best
+    for (let dx = -radius; dx <= radius; dx++) {
+      for (let dy = -radius; dy <= radius; dy++) {
+        const c = from.map((p, i) =>
+          which.includes(i) ? { x: p.x + dx, y: p.y + dy } : p
+        ) as Corners
+        if (!isValidQuad(c)) continue
+        const score = gridScore(m, gridHomography(c, size), size)
+        if (score > bestScore) {
+          best = c
+          bestScore = score
+        }
+      }
+    }
+  }
+  return best
+}
+
+/**
  * Snaps roughly placed corners to the grid lines of the image.
  * @param radius The maximal expected error in frame pixels
+ * @param light Whether the lines are light, if this is known
  */
 export function refineCorners(
   frame: Frame,
   corners: Corners,
   size: number,
   radius = frame.width / 160,
-): { corners: Corners; score: number } {
-  const m = createLineMap(frame)
-  const r = refineInMap(
-    m,
-    scaleCorners(corners, m.scale),
-    size,
-    radius * m.scale,
+  light?: boolean,
+): Detection {
+  const results = (light === undefined ? [false, true] : [light]).map(
+    (light) => {
+      const m = createLineMap(frame, light)
+      const near = searchAround(
+        m,
+        scaleCorners(corners, m.scale),
+        size,
+        Math.ceil(radius * m.scale),
+      )
+      const r = shiftAndRefine(m, near, size, 1)
+      return {
+        corners: scaleCorners(r.corners, 1 / m.scale),
+        score: r.score,
+        size,
+        light,
+      }
+    },
   )
-  return { corners: scaleCorners(r.corners, 1 / m.scale), score: r.score }
+  return results.reduce((a, b) => b.score > a.score ? b : a)
 }
 
 /** n·p = 0 with |(n0, n1)| = 1, in coordinates centered on the image */
@@ -423,8 +481,13 @@ function gridFromVanishingPoints(
 }
 
 /** The outermost lines may have been chosen wrongly: try neighboring grids. */
-function shiftAndRefine(m: LineMap, corners: Corners, size: number) {
-  let best = refineInMap(m, corners, size, 3)
+function shiftAndRefine(
+  m: LineMap,
+  corners: Corners,
+  size: number,
+  step = 3,
+) {
+  let best = refineInMap(m, corners, size, step)
   for (let round = 0; round < 3; round++) {
     const h = gridHomography(best.corners, size)
     const n = size - 1
@@ -448,34 +511,85 @@ function shiftAndRefine(m: LineMap, corners: Corners, size: number) {
 /** Scores below this are not trustworthy */
 export const MIN_SCORE = .12
 
-/** Finds the grid of a go board in the image. */
-export function detectBoard(
-  frame: Frame,
-  size: number,
-): { corners: Corners; score: number } | undefined {
-  const m = createLineMap(frame)
-  const lines = houghLines(m, 90)
-  if (lines.length < 10) return
-  const vps = vanishingPoints(lines, m.width)
-  let best: { corners: Corners; score: number } | undefined
-  for (let i = 0; i < vps.length; i++) {
-    for (let j = i + 1; j < vps.length; j++) {
-      const c = gridFromVanishingPoints(m, lines, vps[i], vps[j], size)
-      if (!c) continue
-      const r = shiftAndRefine(m, c, size)
-      if (!best || r.score > best.score) best = r
+/**
+ * How much the lines go on outside of the grid. This is high if the grid is
+ * only a part of a larger board.
+ */
+function overrun(m: LineMap, corners: Corners, size: number): number {
+  const h = gridHomography(corners, size)
+  const n = size - 1
+  const sides = [0, 0, 0, 0]
+  for (let i = 0; i < size; i++) {
+    for (const t of [.3, .5, .7]) {
+      const ends = [[i, -t], [i, n + t], [-t, i], [n + t, i]]
+      ends.forEach(([x, y], side) => {
+        const p = transform(h, x, y)
+        sides[side] += sample(m, p.x, p.y) / (3 * size)
+      })
     }
   }
+  return Math.max(...sides)
+}
+
+/** Above this there is no need to look for light lines too */
+const GOOD_FIT = .35
+
+/** Finds the grid of a go board of one of the given sizes in the image. */
+export function detectBoard(
+  frame: Frame,
+  sizes = SIZES,
+): Detection | undefined {
+  let best: Detection | undefined
+  let bestFit = 0
+  for (const light of [false, true]) {
+    if (bestFit > GOOD_FIT) break
+    const m = createLineMap(frame, light)
+    const lines = houghLines(m, 90)
+    if (lines.length < 10) continue
+    const vps = vanishingPoints(lines, m.width)
+    for (const size of sizes) {
+      const r = detectSize(m, lines, vps, size)
+      if (!r) continue
+      const fit = r.score - overrun(m, r.corners, size)
+      if (best && fit <= bestFit) continue
+      best = {
+        corners: scaleCorners(r.corners, 1 / m.scale),
+        score: r.score,
+        size,
+        light,
+      }
+      bestFit = fit
+    }
+  }
+  return best
+}
+
+function detectSize(
+  m: LineMap,
+  lines: Line[],
+  vps: Vec3[],
+  size: number,
+): { corners: Corners; score: number } | undefined {
+  const candidates: { corners: Corners; score: number }[] = []
+  for (let i = 0; i < vps.length; i++) {
+    for (let j = i + 1; j < vps.length; j++) {
+      const corners = gridFromVanishingPoints(m, lines, vps[i], vps[j], size)
+      if (!corners) continue
+      const score = gridScore(m, gridHomography(corners, size), size)
+      candidates.push({ corners, score })
+    }
+  }
+  // Refining is slow, so only do it for the most promising ones
+  const [best] = candidates
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 2)
+    .map((c) => shiftAndRefine(m, c.corners, size))
+    .sort((a, b) => b.score - a.score)
   if (!best || best.score < MIN_SCORE) return
   const margin = .02 * m.width
-  if (
-    best.corners.some((p) =>
-      p.x < -margin || p.y < -margin || p.x > m.width + margin ||
-      p.y > m.height + margin
-    )
-  ) return
-  return {
-    corners: scaleCorners(best.corners, 1 / m.scale),
-    score: best.score,
-  }
+  const outside = best.corners.some((p) =>
+    p.x < -margin || p.y < -margin || p.x > m.width + margin ||
+    p.y > m.height + margin
+  )
+  return outside ? undefined : best
 }

@@ -24,6 +24,12 @@ export interface Scene {
   /** Multiplies the light color */
   light?: Vec3
   wood?: Vec3
+  /** Color of the grid lines */
+  line?: Vec3
+  /** Half of the width of the lines, in grid units */
+  lineWidth?: number
+  /** Smears the colors like video compression does */
+  video?: boolean
   /** Darkens one side of the board: 0 = even light */
   gradient?: number
   /** A hand-like blob at the grid coordinates */
@@ -46,6 +52,7 @@ export function render(s: Scene): { frame: Frame; corners: Point[] } {
     noise = 6,
     light = [1, 1, 1],
     wood = [214, 164, 96],
+    line = [45, 35, 25],
     gradient = .25,
   } = s
   const n = size - 1
@@ -89,8 +96,10 @@ export function render(s: Scene): { frame: Frame; corners: Point[] } {
   const stoneAt = (x: number, y: number) =>
     x < 0 || y < 0 || x > n || y > n ? 0 : stones[y * size + x]
 
+  const ground: Vec3 = [90, 95, 105]
+  /** Far from the board, where nothing needs antialiasing */
+  const background: Vec3 = [...ground]
   const shade = (d: Vec3): Vec3 => {
-    const ground: Vec3 = [90, 95, 105]
     if (d[2] >= 0) return ground
     const at = (z: number): Vec3 => {
       const t = (z - cam[2]) / d[2]
@@ -104,7 +113,7 @@ export function render(s: Scene): { frame: Frame; corners: Point[] } {
     const top = at(2 * H), hit = at(0)
     const near = (p: Vec3) =>
       p[0] > -2 && p[1] > -2 && p[0] < n + 2 && p[1] < n + 2
-    if (!near(top) && !near(hit)) return ground
+    if (!near(top) && !near(hit)) return background
     // Stones: flattened ellipsoids
     let best = Infinity, color: Vec3 | undefined
     const x0 = Math.floor(Math.min(top[0], hit[0]) - R)
@@ -148,7 +157,7 @@ export function render(s: Scene): { frame: Frame; corners: Point[] } {
       const cx = Math.round(sx), cy = Math.round(sy)
       if (stoneAt(cx, cy) && Math.hypot(sx - cx, sy - cy) < R) k = .6
     }
-    const w = .03
+    const w = s.lineWidth ?? .03
     const inX = x > -w && x < n + w, inY = y > -w && y < n + w
     const onLine = inX && inY &&
       (Math.abs(x - Math.round(x)) < w || Math.abs(y - Math.round(y)) < w)
@@ -158,7 +167,7 @@ export function render(s: Scene): { frame: Frame; corners: Point[] } {
       const sy = Math.round((y - 3) / 6) * 6 + 3
       dotted = Math.hypot(x - sx, y - sy) < .1
     }
-    if (onLine || dotted) return [45 * k, 35 * k, 25 * k]
+    if (onLine || dotted) return line.map((v) => v * k) as Vec3
     return wood.map((v) => (v + grain) * k) as Vec3
   }
   for (let v = 0; v < height; v++) {
@@ -171,6 +180,10 @@ export function render(s: Scene): { frame: Frame; corners: Point[] } {
           1,
         ])
         const q = shade(d)
+        if (q === background) {
+          for (let i = 0; i < 3; i++) c[i] = q[i]
+          break
+        }
         for (let i = 0; i < 3; i++) c[i] += q[i] / 4
       }
       const g = 1 - gradient * u / width
@@ -180,6 +193,7 @@ export function render(s: Scene): { frame: Frame; corners: Point[] } {
       data[i + 3] = 255
     }
   }
+  if (s.video) smearColors(data, width, height)
   const corners = [[0, 0], [n, 0], [n, n], [0, n]]
     .map(([x, y]) => project([x, y, 0]))
   return { frame: { data, width, height }, corners }
@@ -193,4 +207,24 @@ export function randomStones(size: number, density: number, seed = 1) {
     if (r < density) res[i] = r < density / 2 ? 1 : 2
   }
   return res
+}
+
+/** Keeps the brightness, but averages the color over 4x4 pixels. */
+function smearColors(d: Uint8ClampedArray, width: number, height: number) {
+  const luma = (i: number) => d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11
+  for (let y = 0; y + 4 <= height; y += 4) {
+    for (let x = 0; x + 4 <= width; x += 4) {
+      const block = Array.from(
+        { length: 16 },
+        (_, k) => ((y + (k >> 2)) * width + x + (k & 3)) * 4,
+      )
+      const mean = [0, 1, 2].map((c) =>
+        block.reduce((sum, i) => sum + d[i + c] - luma(i), 0) / 16
+      )
+      for (const i of block) {
+        const l = luma(i)
+        for (let c = 0; c < 3; c++) d[i + c] = l + mean[c]
+      }
+    }
+  }
 }
