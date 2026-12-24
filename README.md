@@ -76,20 +76,22 @@ build on a phone, use an HTTPS tunnel.
 
 ### 1. The server (Cloudflare)
 
-```sh
-deno task worker:deploy
-```
+The _Worker_ workflow deploys the server whenever it changes on `main`. It needs
+these repository secrets (**Settings > Secrets and variables > Actions**):
 
-This prints the URL of the Worker, such as `https://gocam.example.workers.dev`.
-The Durable Objects are created by the deployment.
+| Secret                  | Value                                                         |
+| ----------------------- | ------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | An API token made from the "Edit Cloudflare Workers" template |
+| `CLOUDFLARE_ACCOUNT_ID` | The account ID shown in the Cloudflare dashboard              |
+| `RECORDER_KEY`          | Optional, see below                                           |
+
+The log of the workflow shows the URL of the Worker, such as
+`https://gocam.example.workers.dev`. The Durable Objects are created by the
+deployment. `deno task worker:deploy` deploys from your machine instead.
 
 By default anyone who knows the URL can record games on your server. To prevent
-this, set a key and enter the same key in the settings (設定) of the app on the
-recording device:
-
-```sh
-cd worker && deno run -A npm:wrangler@^4 secret put RECORDER_KEY
-```
+this, set `RECORDER_KEY` to a passphrase and enter the same one in the settings
+(設定) of the app on the recording device.
 
 ### 2. The app (GitHub Pages)
 

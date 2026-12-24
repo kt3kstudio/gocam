@@ -18,7 +18,8 @@
     "test": "deno test --parallel tests/",
     "check": "deno fmt --check && deno lint && deno check src scripts tests worker",
     "worker:dev": "cd worker && deno run -A npm:wrangler@^4 dev",
-    "worker:deploy": "cd worker && deno run -A npm:wrangler@^4 deploy"
+    "worker:deploy": "cd worker && deno run -A npm:wrangler@^4 deploy",
+    "worker:secret": "cd worker && deno run -A npm:wrangler@^4 secret put"
   },
   "fmt": { "semiColons": false },
   "exclude": ["dist", "node_modules", ".wrangler", "worker/.wrangler"]
