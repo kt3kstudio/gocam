@@ -9,6 +9,9 @@ time. It is a PWA: open it on a phone, point the phone at the board, and play.
 - **Live spectating.** Anyone with the link sees each move as it is played.
 - **Archive.** Finished games are stored online, can be replayed move by move,
   and can be saved as SGF.
+- **Evaluation (optional).** While watching or replaying, a bar can show who is
+  ahead, and a short text (in Japanese) can explain the position. Both are off
+  by default.
 - **Works offline.** Games are stored on the device first and synchronized when
   the connection is back.
 
@@ -60,6 +63,20 @@ The front end uses [Cell][cell], Tailwind CSS and
 [Basecoat](https://basecoatui.com), and is bundled with `deno bundle`.
 
 [cell]: https://github.com/kt3k/cell
+
+### Evaluation
+
+The evaluation runs in a worker in the viewer's browser, only while it is turned
+on. `src/ai/` runs a small network of
+[KataGo](https://github.com/lightvector/KataGo) (`g170e-b10c128`, 11 MB,
+downloaded once) and averages four orientations of the board. There is no
+search, so it can misjudge fights and life and death. It assumes Japanese rules.
+The text is made from the network's output by fixed rules in
+`src/ai/commentary.ts`.
+
+`tests/katago.json` holds evaluations by KataGo itself, which the tests compare
+with. The network comes from KataGo's repository; its license is in
+`static/katago-LICENSE.txt`.
 
 ## Development
 

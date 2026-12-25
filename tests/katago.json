@@ -1,0 +1,92 @@
+[
+  {
+    "size": 9,
+    "komi": 7.5,
+    "black": "ddde",
+    "white": "ed",
+    "moves": "fdehfhdbhfhcaggeafhdbegdhbiheacggaiiibfeghcbiaiegifgbfidabighadcebbgae",
+    "wins": 0.0032,
+    "lead": -55.44
+  },
+  {
+    "size": 9,
+    "komi": 6.5,
+    "black": "",
+    "white": "",
+    "moves": "fe--",
+    "wins": 0.9857,
+    "lead": 8.93
+  },
+  {
+    "size": 9,
+    "komi": 6.5,
+    "black": "",
+    "white": "",
+    "moves": "fe--cffcecebeddcdbcbggcgdg--begdfbdagcgibcbbfdbdcddhccegbggh",
+    "wins": 0.9992,
+    "lead": 43.96
+  },
+  {
+    "size": 9,
+    "komi": 0.5,
+    "black": "ccggcg",
+    "white": "",
+    "moves": "fcgffggcfdhbhdgdhefbebgehfeeecefigcfdgcdbdbebcbgbheadagafaegeheahcdfdddbfadhcheacacbfa--gbeifhahha--cieddcbiaiibagcebfafahbgicifdiaceaihbfdebbaafighgihgiaibfe--ff--aegfcf",
+    "wins": 1,
+    "lead": 62.97
+  },
+  {
+    "size": 13,
+    "komi": 6.5,
+    "black": "",
+    "white": "",
+    "moves": "jddjddjkjikcjckdkfkejelfkgccdccddebflgjbibkbhkhbhciaicfkiljlgjkjeecileldmfmblkljlmkllljjlikimjlhmikhmhglhlghfj--",
+    "wins": 0.9827,
+    "lead": 16.0
+  },
+  {
+    "size": 13,
+    "komi": 6.5,
+    "black": "",
+    "white": "",
+    "moves": "jddjddjkjikcjckdkfkejelfkgccdccddebflgjbibkbhkhbhciaicfkiljlgjkjeecileldmfmblkljlmkllljjlikimjlhmikhmhglhlghfj--ehejgkfl--",
+    "wins": 0.151,
+    "lead": -8.59
+  },
+  {
+    "size": 13,
+    "komi": 6.5,
+    "black": "",
+    "white": "",
+    "moves": "jddjddjkjikcjckdkfkejelfkgccdccddebflgjbibkbhkhbhciaicfkiljlgjkjeecileldmfmblkljlmkllljjlikimjlhmikhmhglhlghfj--ehejgkfl--fihhhigifhiihgihijhjigjgjhhiikjmimhmgmcbbbbecelalbcfbdmdmcjakabgaecggbah--ebcabhbkdkgecj--gcbjkm--kkeidbafegkiggfggfff",
+    "wins": 0.9967,
+    "lead": 8.1
+  },
+  {
+    "size": 19,
+    "komi": 6.5,
+    "black": "",
+    "white": "",
+    "moves": "dppceippdcqfqqqppqopnrdececfcdcjcgbfdfdgefchegdhjcidjdiekfigehjhncicqcqd--",
+    "wins": 0.0464,
+    "lead": -13.26
+  },
+  {
+    "size": 19,
+    "komi": 6.5,
+    "black": "",
+    "white": "",
+    "moves": "dppceippdcqfqqqppqopnrdececfcdcjcgbfdfdgefchegdhjcidjdiekfigehjhncicqcqd--qbccmd",
+    "wins": 0.0082,
+    "lead": -23.47
+  },
+  {
+    "size": 19,
+    "komi": 6.5,
+    "black": "",
+    "white": "",
+    "moves": "dppceippdcqfqqqppqopnrdececfcdcjcgbfdfdgefchegdhjcidjdiekfigehjhncicqcqd--qbccmdmcloknodlddrgqcqclcpdnpkdbkobibjcidibhdjbgejcofoeqgkggalbpbqbobrfmikhijofkfjglgi",
+    "wins": 0.0715,
+    "lead": -13.91
+  }
+]

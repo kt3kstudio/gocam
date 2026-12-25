@@ -13,6 +13,7 @@ const CACHE = "gocam-v1"
 const SHELL = [
   "./",
   "main.js",
+  "analyzer.js",
   "style.css",
   "manifest.webmanifest",
   "icon.svg",
@@ -43,6 +44,11 @@ sw.addEventListener("activate", (e) => {
 
 async function respond(request: Request): Promise<Response> {
   const cache = await caches.open(CACHE)
+  // The network of the evaluation is large, and its name changes with it
+  if (request.url.endsWith(".bin.gz")) {
+    const cached = await cache.match(request)
+    if (cached) return cached
+  }
   try {
     const res = await fetch(request)
     if (res.ok) await cache.put(request, res.clone())

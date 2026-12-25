@@ -96,4 +96,17 @@ export const settings = {
   set voice(v: boolean) {
     localStorage.setItem("gocam:voice", v ? "on" : "off")
   },
+  /** Shown while watching a game. Off unless turned on. */
+  get evaluationBar(): boolean {
+    return localStorage.getItem("gocam:evaluation-bar") === "on"
+  },
+  set evaluationBar(v: boolean) {
+    localStorage.setItem("gocam:evaluation-bar", v ? "on" : "off")
+  },
+  get commentary(): boolean {
+    return localStorage.getItem("gocam:commentary") === "on"
+  },
+  set commentary(v: boolean) {
+    localStorage.setItem("gocam:commentary", v ? "on" : "off")
+  },
 }

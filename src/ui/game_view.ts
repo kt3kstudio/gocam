@@ -7,6 +7,7 @@ import { moveName } from "../speech.ts"
 import { loadLocal, settings } from "../store.ts"
 import { deleteGame, push, watchGame, type WatchState } from "../sync.ts"
 import { boardSvg } from "./board_svg.ts"
+import { barHtml, commentHtml, Evaluator } from "./evaluation.ts"
 import { playersHtml, resultText, share } from "./html.ts"
 
 export function GameView({ el, on, query, onUnmount }: Context) {
@@ -19,7 +20,10 @@ export function GameView({ el, on, query, onUnmount }: Context) {
     </header>
     <p class="message" hidden></p>
     <div class="content grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_18rem]" hidden>
-      <div class="diagram mx-auto w-full max-w-[calc(100dvh-10rem)] min-w-0"></div>
+      <div class="mx-auto flex w-full max-w-[calc(100dvh-10rem)] min-w-0 flex-col gap-3">
+        <div class="diagram"></div>
+        <div class="evaluation flex flex-col gap-1" hidden></div>
+      </div>
       <div class="flex flex-col gap-4">
         <div>
           <h1 class="players text-lg font-semibold"></h1>
@@ -34,6 +38,17 @@ export function GameView({ el, on, query, onUnmount }: Context) {
           <button type="button" class="btn last" data-variant="outline" aria-label="最新へ">▶|</button>
         </div>
         <p class="captures text-sm text-muted-foreground"></p>
+        <fieldset class="flex flex-wrap gap-x-6 gap-y-3">
+          <legend class="sr-only">形勢の表示</legend>
+          <label class="label">
+            <input type="checkbox" role="switch" class="input show-bar">形勢バー
+          </label>
+          <label class="label">
+            <input type="checkbox" role="switch" class="input show-comment">形勢の解説
+          </label>
+        </fieldset>
+        <section class="commentary flex flex-col gap-2 text-sm" aria-label="形勢の解説" aria-live="polite" hidden></section>
+        <p class="evaluation-note text-xs text-muted-foreground"></p>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="btn share" data-variant="outline">共有</button>
           <button type="button" class="btn sgf" data-variant="outline">SGFを保存</button>
@@ -49,6 +64,10 @@ export function GameView({ el, on, query, onUnmount }: Context) {
   let index = 0
   let state: WatchState | undefined
   const slider = query<HTMLInputElement>(".slider")!
+  const showBar = query<HTMLInputElement>(".show-bar")!
+  const showComment = query<HTMLInputElement>(".show-comment")!
+  showBar.checked = settings.evaluationBar
+  showComment.checked = settings.commentary
   const own = loadLocal(id)
   query(".delete")!.hidden = !own
 
@@ -71,6 +90,33 @@ export function GameView({ el, on, query, onUnmount }: Context) {
       ? "読み込み中…"
       : "同期サーバーが未設定のため表示できません。"
   }
+
+  const renderEvaluation = () => {
+    query(".evaluation")!.hidden = !showBar.checked
+    query(".commentary")!.hidden = !showComment.checked
+    const shown = showBar.checked || showComment.checked
+    query(".evaluation-note")!.textContent = shown
+      ? "囲碁AI「KataGo」の小型モデルが、日本ルールで先読みをせずに判断した目安です。"
+      : "オンにすると、初回だけ約11MBのAIデータをダウンロードします。"
+    if (!shown || !game || !replayed) return evaluator.stop()
+    evaluator.want(game, index)
+    if (showBar.checked) {
+      query(".evaluation")!.innerHTML = barHtml(
+        evaluator.get(game, index)?.analysis,
+        evaluator.failed,
+      )
+    }
+    if (showComment.checked) {
+      const html = commentHtml(evaluator, game, replayed, index)
+      const commentary = query(".commentary")!
+      // Screen readers announce every change
+      if (commentary.dataset.html !== html) {
+        commentary.innerHTML = commentary.dataset.html = html
+      }
+    }
+  }
+  const evaluator = new Evaluator(renderEvaluation)
+  onUnmount(() => evaluator.stop())
 
   const render = () => {
     renderState()
@@ -107,6 +153,7 @@ export function GameView({ el, on, query, onUnmount }: Context) {
       else white += n
     }
     query(".captures")!.textContent = `アゲハマ　黒 ${black}子・白 ${white}子`
+    renderEvaluation()
   }
 
   const setGame = (g: Game) => {
@@ -137,6 +184,16 @@ export function GameView({ el, on, query, onUnmount }: Context) {
   render()
 
   on("input", ".slider", () => go(Number(slider.value)))
+  on("change", ".show-bar", () => {
+    settings.evaluationBar = showBar.checked
+    evaluator.failed = false
+    renderEvaluation()
+  })
+  on("change", ".show-comment", () => {
+    settings.commentary = showComment.checked
+    evaluator.failed = false
+    renderEvaluation()
+  })
   on("click", ".first", () => go(0))
   on("click", ".prev", () => go(index - 1))
   on("click", ".next", () => go(index + 1))

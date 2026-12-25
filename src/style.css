@@ -52,6 +52,22 @@
     stroke-width: 0.08;
   }
 
+  /* Black's share on White's, with a tick in the middle */
+  .evaluation-bar {
+    @apply relative h-4 overflow-hidden rounded-sm border border-neutral-500;
+    background: #fafaf7;
+  }
+  .evaluation-bar > div {
+    @apply h-full border-r-2 border-neutral-500 transition-[width] duration-300
+      motion-reduce:transition-none;
+    background: #17181a;
+  }
+  .evaluation-bar::after {
+    @apply absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2;
+    content: "";
+    background: #ef4444;
+  }
+
   /* Drawn over the camera image */
   .overlay {
     @apply absolute inset-0 size-full;

@@ -15,7 +15,7 @@
   "tasks": {
     "build": "deno run -A scripts/build.ts",
     "dev": "deno run -A scripts/build.ts --dev",
-    "test": "deno test --parallel tests/",
+    "test": "deno test --parallel --allow-read tests/",
     "check": "deno fmt --check && deno lint && deno check src scripts tests worker",
     "worker:dev": "cd worker && deno run -A npm:wrangler@^4 dev",
     "worker:deploy": "cd worker && deno run -A npm:wrangler@^4 deploy",

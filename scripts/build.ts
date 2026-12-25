@@ -25,6 +25,7 @@ async function build() {
   await Promise.all([
     bundle("main"),
     bundle("sw"),
+    bundle("analyzer"),
     run(
       "run",
       "-A",
