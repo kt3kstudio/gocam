@@ -61,7 +61,8 @@ phone (PWA)  --PUT whole game-->  Cloudflare Worker  --WebSocket-->  spectators
 | `worker/`                | The synchronization server                          |
 | `tests/render.ts`        | Renders synthetic board photos for the vision tests |
 
-The images never leave the device. Only the game record is sent.
+The images are processed on the device. Only the game record is sent, and some
+pictures of the board unless this is turned off, see [Pictures](#pictures).
 
 The front end uses [Cell][cell], Tailwind CSS and
 [Basecoat](https://basecoatui.com), and is bundled with `deno bundle`.
@@ -81,6 +82,32 @@ The text is made from the network's output by fixed rules in
 `tests/katago.json` holds evaluations by KataGo itself, which the tests compare
 with. The network comes from KataGo's repository; its license is in
 `static/katago-LICENSE.txt`.
+
+### Pictures
+
+While recording, the app sends up to 20 pictures per game to the server: at the
+start, every five minutes, and when something is difficult (a glare, a moved
+board, a contradiction, a correction by the user). They are used to improve the
+recognition. This is **on by default** and can be turned off with a switch which
+is shown before each recording and in the settings. Everything but the board is
+painted over on the device before.
+
+The server only accepts pictures if the secret `REVIEW_KEY` is set. To turn them
+into tests:
+
+1. Open `#/review` in the app and enter the review key. Correct the stones and
+   the grid of each picture, then approve or delete it.
+2. Download the approved ones and look at them again, since this repository is
+   public:
+
+   ```sh
+   GOCAM_REVIEW_KEY=... deno task photos
+   ```
+
+3. `deno task test` now checks them. Commit `tests/photos/`.
+
+Pictures are deleted from the server after 90 days, and together with their
+game. Copies in the repository stay.
 
 ## Development
 
@@ -103,11 +130,12 @@ build on a phone, use an HTTPS tunnel.
 The _Worker_ workflow deploys the server whenever it changes on `main`. It needs
 these repository secrets (**Settings > Secrets and variables > Actions**):
 
-| Secret                  | Value                                                               |
-| ----------------------- | ------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`  | An account API token with the "Edit Cloudflare Workers" permissions |
-| `CLOUDFLARE_ACCOUNT_ID` | The account ID shown in the Cloudflare dashboard                    |
-| `RECORDER_KEY`          | Optional, see below                                                 |
+| Secret                  | Value                                                                  |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | An account API token with the "Edit Cloudflare Workers" permissions    |
+| `CLOUDFLARE_ACCOUNT_ID` | The account ID shown in the Cloudflare dashboard                       |
+| `RECORDER_KEY`          | Optional, see below                                                    |
+| `REVIEW_KEY`            | Optional, a long random text. Enables collecting [pictures](#pictures) |
 
 The log of the workflow shows the URL of the Worker, such as
 `https://gocam.example.workers.dev`. The Durable Objects are created by the
@@ -131,3 +159,7 @@ Worker. The URL can also be set per device in the settings.
 All synchronized games, including the names of the players, are public: they are
 listed on the start page for everybody who opens the app. Only the device which
 recorded a game can change or delete it.
+
+Pictures of the board are not public on the server: only those who know the
+review key can see them. The ones chosen as test cases are published in this
+repository. See [Pictures](#pictures) for how to turn this off.

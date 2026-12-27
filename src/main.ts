@@ -4,6 +4,7 @@ import { pushUnsynced } from "./sync.ts"
 import { GameView } from "./ui/game_view.ts"
 import { Home } from "./ui/home.ts"
 import { Recorder } from "./ui/recorder.ts"
+import { Review } from "./ui/review.ts"
 
 // Cell logs all events unless this is false
 Object.assign(globalThis, { __DEV__: location.hostname === "localhost" })
@@ -11,11 +12,12 @@ Object.assign(globalThis, { __DEV__: location.hostname === "localhost" })
 register(Home, "js-home")
 register(Recorder, "js-recorder")
 register(GameView, "js-game")
+register(Review, "js-review")
 
 const outlet = document.querySelector<HTMLElement>("#app")!
 let current: { name: string; el: HTMLElement } | undefined
 
-/** Shows the page of the URL: #/, #/record/:id or #/game/:id */
+/** Shows the page of the URL: #/, #/record/:id, #/game/:id or #/review */
 function route() {
   const [, page, id] = location.hash.split("/")
   const valid = ID_PATTERN.test(id ?? "")
@@ -23,6 +25,8 @@ function route() {
     ? "js-recorder"
     : valid && page === "game"
     ? "js-game"
+    : page === "review"
+    ? "js-review"
     : "js-home"
   if (current) unmount(current.name, current.el)
   const el = document.createElement("div")

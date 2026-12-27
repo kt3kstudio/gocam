@@ -9,6 +9,8 @@ import {
   withSetup,
 } from "../go/game.ts"
 import { BLACK, EMPTY, play, WHITE } from "../go/rules.ts"
+import { Sampler } from "../sampler.ts"
+import type { Reason } from "../sample.ts"
 import { moveName, pointName, speak, stopSpeaking } from "../speech.ts"
 import { loadLocal, saveLocal, settings } from "../store.ts"
 import { push, type SyncStatus, syncStatus } from "../sync.ts"
@@ -24,7 +26,7 @@ import {
 import { Locator } from "../vision/locator.ts"
 import { Tracker } from "../vision/tracker.ts"
 import { boardSvg, pointAt } from "./board_svg.ts"
-import { playersHtml, share } from "./html.ts"
+import { playersHtml, share, shareImagesField } from "./html.ts"
 
 const FRAME_MS = 150
 /** Interval of the automatic board search */
@@ -82,6 +84,9 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
           <button type="button" class="btn rotate" data-variant="outline" disabled>向きを回す</button>
           <button type="button" class="btn search" data-variant="outline">自動で探す</button>
           <button type="button" class="btn manual" data-variant="outline">四隅を手で合わせる</button>
+          <div class="share-images w-full pt-2" hidden>${
+    shareImagesField("share-images")
+  }</div>
         </div>
       </div>
       <div class="flex min-w-0 flex-col gap-4">
@@ -131,6 +136,7 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
   const overlay = el.querySelector<SVGSVGElement>(".overlay")!
   const camera = new Camera(video)
   let tracker = new Tracker(game.size)
+  const sampler = new Sampler(id)
 
   let recording = false
   /** The corners are placed by hand: do not search the board */
@@ -221,6 +227,21 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
   const takeBack = (n: number) => {
     update({ moves: game.moves.slice(0, game.moves.length - n) })
     speak(`${n}手戻しました`)
+  }
+
+  /** Sends a picture together with the current record, unless turned off. */
+  const sample = (reason: Reason, frame = camera.capture()) => {
+    if (!recording || !frame || !corners) return
+    if (frame.width !== frameSize.width || frame.height !== frameSize.height) {
+      return
+    }
+    const { stones } = replay(game).positions[game.moves.length]
+    sampler.take(
+      frame,
+      { reason, size: game.size, corners },
+      stones,
+      observed,
+    ).catch((e) => console.warn("Could not send a picture", e))
   }
 
   // --- Calibration ---
@@ -345,6 +366,8 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
     )
     setRecording(true)
     status("記録中です。")
+    observed = classifier.classify(frame)
+    sample(manual ? "manual" : "start", frame)
     speak("記録を始めます")
   }
 
@@ -355,21 +378,30 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
     const now = Date.now()
     const { stones } = replay(game).positions[game.moves.length]
     const before = locator.classifier
+    const wasLost = locator.lostSince !== undefined
     const readable = locator.update(frame, stones, now)
+    let reason: Reason | undefined
     if (readable) {
       observed = locator.classifier.classify(frame, stones)
       if (observed.some((v, p) => v === GLARE && stones[p] === EMPTY)) {
         lastGlare = now
+        reason = "glare"
       }
       const r = tracker.update(observed, now)
-      if (r?.undo) takeBack(r.undo)
+      if (r?.undo) {
+        takeBack(r.undo)
+        reason = "correction"
+      }
       if (r?.moves.length) {
         addMoves(r.moves.map((p) => toSgfPoint(p, game.size)))
       }
       let next = r?.mismatch ?? []
       if (next.length > 0 && mismatch.length === 0) {
         if (locator.reconsider(frame, stones)) next = []
-        else speak("盤面を確認してください")
+        else {
+          speak("盤面を確認してください")
+          reason = "mismatch"
+        }
       }
       if (next.join() !== mismatch.join()) {
         mismatch = next
@@ -381,7 +413,10 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
       corners = locator.corners
       classifier = locator.classifier
       renderOverlay()
+      if (wasLost && readable) reason ??= "moved"
     }
+    if (readable && !reason && sampler.isPeriodDue(now)) reason = "periodic"
+    if (reason) sample(reason, frame)
     status(
       !readable && now - locator.lostSince! > LOST_MS
         ? "碁盤が隠れているか、動いています。碁盤全体が映ると、記録を続けます。"
@@ -509,6 +544,7 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
     takeBack(1)
     // Otherwise the stone would be recorded again at once
     if (last) tracker.trustRecord(fromSgfPoint(last, game.size))
+    sample("correction")
   })
   on("click", ".pass", () => addMoves([""]))
   on("click", ".tap", () => {
@@ -528,6 +564,13 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
     }
     addMoves([toSgfPoint(p, game.size)])
     tracker.trustRecord(p)
+    sample("correction")
+  })
+  const shareImages = query<HTMLInputElement>("#share-images")!
+  shareImages.checked = settings.shareImages
+  query(".share-images")!.hidden = !settings.apiUrl
+  on("change", "#share-images", () => {
+    settings.shareImages = shareImages.checked
   })
   const renderVoice = () => {
     query(".voice")!.textContent = settings.voice ? "音声オン" : "音声オフ"

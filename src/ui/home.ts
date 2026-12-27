@@ -2,7 +2,7 @@ import type { Context } from "@kt3k/cell"
 import { type GameSummary, summarize } from "../go/game.ts"
 import { createLocalGame, listLocal, settings } from "../store.ts"
 import { fetchGames, pushUnsynced } from "../sync.ts"
-import { esc, playersHtml, resultText } from "./html.ts"
+import { esc, playersHtml, resultText, shareImagesField } from "./html.ts"
 
 /** Live games without changes for this long are regarded as abandoned */
 const ABANDONED_MS = 3 * 60 * 60 * 1000
@@ -91,6 +91,7 @@ export function Home({ el, on, query, onUnmount }: Context) {
             <input class="input" id="key" type="password" autocomplete="off">
             <p>サーバーに RECORDER_KEY を設定した場合に入力します。</p>
           </div>
+          ${shareImagesField("share-images")}
         </section>
         <footer>
           <button class="btn" data-variant="outline" value="cancel" formnovalidate>キャンセル</button>
@@ -181,6 +182,7 @@ export function Home({ el, on, query, onUnmount }: Context) {
   on("click", ".open-settings", () => {
     query<HTMLInputElement>("#api")!.value = settings.apiOverride
     query<HTMLInputElement>("#key")!.value = settings.recorderKey
+    query<HTMLInputElement>("#share-images")!.checked = settings.shareImages
     dialog.returnValue = ""
     dialog.showModal()
   })
@@ -188,6 +190,7 @@ export function Home({ el, on, query, onUnmount }: Context) {
     if (dialog.returnValue !== "save") return
     settings.apiOverride = query<HTMLInputElement>("#api")!.value.trim()
     settings.recorderKey = query<HTMLInputElement>("#key")!.value
+    settings.shareImages = query<HTMLInputElement>("#share-images")!.checked
     pushUnsynced()
     remote = []
     load()

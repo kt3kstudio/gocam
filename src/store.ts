@@ -90,6 +90,20 @@ export const settings = {
   set recorderKey(v: string) {
     localStorage.setItem("gocam:key", v)
   },
+  /** Allows checking the pictures on the server, see ui/review.ts */
+  get reviewKey(): string {
+    return localStorage.getItem("gocam:review-key") ?? ""
+  },
+  set reviewKey(v: string) {
+    localStorage.setItem("gocam:review-key", v)
+  },
+  /** Whether pictures of the board may be sent. On unless turned off. */
+  get shareImages(): boolean {
+    return localStorage.getItem("gocam:share-images") !== "off"
+  },
+  set shareImages(v: boolean) {
+    localStorage.setItem("gocam:share-images", v ? "on" : "off")
+  },
   get voice(): boolean {
     return localStorage.getItem("gocam:voice") !== "off"
   },

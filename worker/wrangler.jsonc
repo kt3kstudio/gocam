@@ -7,10 +7,12 @@
   "durable_objects": {
     "bindings": [
       { "name": "GAMES", "class_name": "GameRoom" },
-      { "name": "LIBRARY", "class_name": "Library" }
+      { "name": "LIBRARY", "class_name": "Library" },
+      { "name": "SAMPLES", "class_name": "Samples" }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["GameRoom", "Library"] }
+    { "tag": "v1", "new_sqlite_classes": ["GameRoom", "Library"] },
+    { "tag": "v2", "new_sqlite_classes": ["Samples"] }
   ]
 }
