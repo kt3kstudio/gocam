@@ -561,7 +561,16 @@ export function detectBoard(
       bestFit = fit
     }
   }
-  return best
+  if (!best) return
+  // The gaps next to light lines look like dark lines, and vice versa
+  const other = refineCorners(
+    frame,
+    best.corners,
+    best.size,
+    undefined,
+    !best.light,
+  )
+  return other.score > best.score ? other : best
 }
 
 function detectSize(

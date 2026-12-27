@@ -34,9 +34,26 @@ export interface Scene {
   gradient?: number
   /** A hand-like blob at the grid coordinates */
   hand?: Point
+  /** A lamp which the varnished board and the stones reflect to the camera */
+  glare?: Glare
   /** Moves the look-at point, in grid units */
   offset?: Point
 }
+
+export interface Glare {
+  /** Where the board mirrors the lamp, in grid coordinates */
+  x: number
+  y: number
+  /** 1 = the mirrored lamp is as bright as white paper on the board */
+  strength: number
+  /** The angle under which the lamp is seen from the board, in degrees */
+  radius: number
+  /** Blurs the reflection: 3 = polished, 10 = silky, in degrees */
+  blur: number
+}
+
+const toLinear = (v: number) => (Math.max(0, v) / 255) ** 2.2
+const toDisplay = (v: number) => 255 * Math.min(1, v) ** (1 / 2.2)
 
 const normalize = (v: Vec3) => {
   const l = Math.hypot(...v)
@@ -96,6 +113,25 @@ export function render(s: Scene): { frame: Frame; corners: Point[] } {
   const stoneAt = (x: number, y: number) =>
     x < 0 || y < 0 || x > n || y > n ? 0 : stones[y * size + x]
 
+  const { glare } = s
+  const lamp = glare && [
+    2 * glare.x - cam[0],
+    2 * glare.y - cam[1],
+    cam[2],
+  ]
+  /** Adds the reflection of the lamp on a surface */
+  const reflect = (color: Vec3, p: Vec3, normal: Vec3, d: Vec3): Vec3 => {
+    if (!glare || !lamp) return color
+    const k = 2 * dot(d, normal)
+    const r = normalize(d.map((v, i) => v - k * normal[i]) as Vec3)
+    const to = normalize(lamp.map((v, i) => v - p[i]) as Vec3)
+    const angle = Math.acos(Math.min(1, dot(r, to))) * 180 / Math.PI
+    const off = Math.max(0, angle - glare.radius) / glare.blur
+    const add = glare.strength * Math.exp(-off * off)
+    if (add < .002) return color
+    return color.map((v) => toDisplay(toLinear(v) + add)) as Vec3
+  }
+
   const ground: Vec3 = [90, 95, 105]
   /** Far from the board, where nothing needs antialiasing */
   const background: Vec3 = [...ground]
@@ -143,6 +179,12 @@ export function render(s: Scene): { frame: Frame; corners: Point[] } {
             25 * lit + 110 * spec,
           ]
           : [120 + 118 * lit, 120 + 116 * lit, 118 + 110 * lit]
+        color = reflect(
+          color,
+          [x + p[0] * R, y + p[1] * R, H + p[2] * H],
+          nn,
+          d,
+        )
       }
     }
     if (color) return color
@@ -167,8 +209,10 @@ export function render(s: Scene): { frame: Frame; corners: Point[] } {
       const sy = Math.round((y - 3) / 6) * 6 + 3
       dotted = Math.hypot(x - sx, y - sy) < .1
     }
-    if (onLine || dotted) return line.map((v) => v * k) as Vec3
-    return wood.map((v) => (v + grain) * k) as Vec3
+    const paint = onLine || dotted
+      ? line.map((v) => v * k)
+      : wood.map((v) => (v + grain) * k)
+    return reflect(paint as Vec3, hit, [0, 0, 1], d)
   }
   for (let v = 0; v < height; v++) {
     for (let u = 0; u < width; u++) {

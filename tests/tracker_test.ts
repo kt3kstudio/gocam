@@ -7,7 +7,7 @@ import {
   withSetup,
 } from "../src/go/game.ts"
 import { toSgf } from "../src/go/sgf.ts"
-import { UNKNOWN } from "../src/vision/classify.ts"
+import { GLARE, UNKNOWN } from "../src/vision/classify.ts"
 import { Tracker, type TrackerResult } from "../src/vision/tracker.ts"
 
 const SIZE = 9
@@ -223,4 +223,19 @@ Deno.test("parseGame rejects malformed games", () => {
       { rev: -1 },
     ]
   ) assertEquals(parseGame({ ...g, ...bad }), undefined, JSON.stringify(bad))
+})
+
+Deno.test("goes on although many points are in a glare", () => {
+  const t = new Table().put(1, at(2, 2)).wait(1000)
+  const view = () => t.board.map((v, p) => p % SIZE > 4 ? GLARE : v)
+  t.wait(5000, view())
+  t.put(2, at(3, 6)).wait(1000, view())
+  assertEquals(t.moves, "cc dg")
+  assertEquals(t.results.every((r) => !r.undo && !r.mismatch.length), true)
+})
+
+Deno.test("does not take back a recorded stone in a glare", () => {
+  const t = new Table().put(1, at(2, 2)).wait(1000)
+  t.wait(10000, t.board.map((v) => v ? GLARE : v))
+  assertEquals(t.moves, "cc")
 })

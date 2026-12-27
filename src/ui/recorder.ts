@@ -12,7 +12,7 @@ import { BLACK, EMPTY, play, WHITE } from "../go/rules.ts"
 import { moveName, pointName, speak, stopSpeaking } from "../speech.ts"
 import { loadLocal, saveLocal, settings } from "../store.ts"
 import { push, type SyncStatus, syncStatus } from "../sync.ts"
-import { Classifier, UNKNOWN } from "../vision/classify.ts"
+import { Classifier, GLARE, UNKNOWN } from "../vision/classify.ts"
 import { detectBoard, refineCorners, SIZES } from "../vision/detect.ts"
 import {
   type Corners,
@@ -21,6 +21,7 @@ import {
   isValidQuad,
   transform,
 } from "../vision/geometry.ts"
+import { Locator } from "../vision/locator.ts"
 import { Tracker } from "../vision/tracker.ts"
 import { boardSvg, pointAt } from "./board_svg.ts"
 import { playersHtml, share } from "./html.ts"
@@ -28,8 +29,10 @@ import { playersHtml, share } from "./html.ts"
 const FRAME_MS = 150
 /** Interval of the automatic board search */
 const SEARCH_MS = 700
-/** Interval of following small movements of the camera */
-const FOLLOW_MS = 5000
+/** How long the board may be hidden or moving until this is reported */
+const LOST_MS = 1500
+/** A glare is reported until it is gone for this long */
+const GLARE_MS = 3000
 
 const SYNC_TEXT: Record<SyncStatus, string> = {
   off: "端末のみに保存",
@@ -143,7 +146,9 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
   let mismatch: number[] = []
   let tapInput = false
   let lastSearch = 0
-  let lastFollow = 0
+  /** Finds the board again if it is moved while recording */
+  let locator: Locator | undefined
+  let lastGlare = -Infinity
   let mounted = true
 
   const status = (text: string) => {
@@ -255,7 +260,7 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
       corners[2].y - corners[3].y,
     ) / n * .3
     observed?.forEach((v, p) => {
-      if (v !== BLACK && v !== WHITE) return
+      if (v === EMPTY || v === UNKNOWN) return
       const q = transform(h, p % game.size, Math.floor(p / game.size))
       s +=
         `<circle class="overlay-stone" data-color="${v}" cx="${q.x}" cy="${q.y}" r="${r}"/>`
@@ -300,9 +305,7 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
       const c = rotate(corners, i)
       const seen = new Classifier(c, game.size, frame.width, frame.height)
         .classify(frame)
-      const score = seen.filter((v, p) =>
-        v !== EMPTY && v !== UNKNOWN && v === stones[p]
-      ).length
+      const score = seen.filter((v, p) => v !== EMPTY && v === stones[p]).length
       if (score > bestScore) {
         best = c
         bestScore = score
@@ -327,35 +330,66 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
       game.setup.b.length + game.setup.w.length === 0
     if (isNew) {
       const stones = classifier.classify(frame)
-        .map((v) => v === UNKNOWN ? EMPTY : v)
+        .map((v) => v >= UNKNOWN ? EMPTY : v)
       update(withSetup(game, stones))
     } else {
       alignOrientation(frame)
       tracker.setGame(game)
     }
+    locator = new Locator(
+      corners,
+      game.size,
+      lightLines,
+      frame.width,
+      frame.height,
+    )
     setRecording(true)
-    status("記録中です。カメラを動かさずに対局してください。")
+    status("記録中です。")
     speak("記録を始めます")
   }
 
   // --- The main loop ---
 
-  const followCamera = (frame: Frame) => {
-    lastFollow = Date.now()
-    if (!corners) return
-    const r = refineCorners(frame, corners, game.size, 3, lightLines)
-    const moved = Math.max(
-      ...r.corners.map((p, i) =>
-        Math.hypot(p.x - corners![i].x, p.y - corners![i].y)
-      ),
-    )
-    if (moved < .7 || moved > 8) return
-    corners = r.corners
-    classifier = new Classifier(
-      corners,
-      game.size,
-      frame.width,
-      frame.height,
+  /** Reads the board while recording, wherever it is */
+  const record = (frame: Frame, locator: Locator) => {
+    const now = Date.now()
+    const { stones } = replay(game).positions[game.moves.length]
+    const before = locator.classifier
+    const readable = locator.update(frame, stones, now)
+    if (readable) {
+      observed = locator.classifier.classify(frame, stones)
+      if (observed.some((v, p) => v === GLARE && stones[p] === EMPTY)) {
+        lastGlare = now
+      }
+      const r = tracker.update(observed, now)
+      if (r?.undo) takeBack(r.undo)
+      if (r?.moves.length) {
+        addMoves(r.moves.map((p) => toSgfPoint(p, game.size)))
+      }
+      let next = r?.mismatch ?? []
+      if (next.length > 0 && mismatch.length === 0) {
+        if (locator.reconsider(frame, stones)) next = []
+        else speak("盤面を確認してください")
+      }
+      if (next.join() !== mismatch.join()) {
+        mismatch = next
+        renderGame()
+        renderOverlay()
+      }
+    }
+    if (locator.classifier !== before) {
+      corners = locator.corners
+      classifier = locator.classifier
+      renderOverlay()
+    }
+    status(
+      !readable && now - locator.lostSince! > LOST_MS
+        ? "碁盤が隠れているか、動いています。碁盤全体が映ると、記録を続けます。"
+        : mismatch.length > 0
+        ? "赤い印の点が棋譜と合いません。石を直すか、「1手戻す」「図で入力」で棋譜を直してください。"
+        : now - lastGlare < GLARE_MS
+        ? "記録中です。照明の反射で読みにくい点があります。照明かカメラの角度を少し変えると確実です。"
+        : "記録中です。",
     )
   }
 
@@ -376,34 +410,21 @@ export function Recorder({ el, on, query, onUnmount, subscribe }: Context) {
       if (!manual && Date.now() - lastSearch > SEARCH_MS) search(frame)
       return
     }
-    observed = classifier.classify(frame)
-    if (!recording) {
-      if (drag === undefined) renderOverlay()
-      const count = (c: number) => observed!.filter((v) => v === c).length
-      const b = count(BLACK), w = count(WHITE)
-      status(
-        "格子が碁盤の線に重なっているか確認してください。" +
-          (b + w > 0 ? `いま盤上に 黒${b}子・白${w}子 が見えます。` : ""),
-      )
+    if (recording && locator) {
+      record(frame, locator)
       return
     }
-    const now = Date.now()
-    const r = tracker.update(observed, now)
-    if (r?.undo) takeBack(r.undo)
-    if (r?.moves.length) addMoves(r.moves.map((p) => toSgfPoint(p, game.size)))
-    const next = r?.mismatch ?? []
-    if (next.join() !== mismatch.join()) {
-      if (mismatch.length === 0) speak("盤面を確認してください")
-      status(
-        next.length > 0
-          ? "赤い印の点が棋譜と合いません。石を直すか、「1手戻す」「図で入力」で棋譜を直してください。"
-          : "記録中です。カメラを動かさずに対局してください。",
-      )
-      mismatch = next
-      renderGame()
-      renderOverlay()
-    }
-    if (!r && now - lastFollow > FOLLOW_MS) followCamera(frame)
+    observed = classifier.classify(frame)
+    if (drag === undefined) renderOverlay()
+    const count = (c: number) => observed!.filter((v) => v === c).length
+    const b = count(BLACK), w = count(WHITE), glare = count(GLARE)
+    status(
+      "格子が碁盤の線に重なっているか確認してください。" +
+        (b + w > 0 ? `いま盤上に 黒${b}子・白${w}子 が見えます。` : "") +
+        (glare > 0
+          ? `黄色の印の${glare}か所は照明の反射で読めません。照明かカメラの角度を少し変えてください。`
+          : ""),
+    )
   }
 
   // --- Events ---

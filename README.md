@@ -5,6 +5,9 @@ time. It is a PWA: open it on a phone, point the phone at the board, and play.
 
 - **Reads boards from an angle.** The grid is found automatically and the
   perspective is corrected, including the height of the stones.
+- **Ignores mirrored lamps.** A glare is not taken for a white stone. Points
+  which cannot be read because of it are marked before the recording starts.
+- **Finds the board again** if the board or the camera is moved during a game.
 - **Announces each move** by voice (in Japanese), such as 「黒、16の4」.
 - **Live spectating.** Anyone with the link sees each move as it is played.
 - **Archive.** Finished games are stored online, can be replayed move by move,
@@ -51,6 +54,7 @@ phone (PWA)  --PUT whole game-->  Cloudflare Worker  --WebSocket-->  spectators
 | ------------------------ | --------------------------------------------------- |
 | `src/vision/detect.ts`   | Finds the grid: Hough lines, vanishing points, fit  |
 | `src/vision/classify.ts` | Decides black / white / empty for each point        |
+| `src/vision/locator.ts`  | Finds the board again after it was moved            |
 | `src/vision/tracker.ts`  | Turns noisy observations into legal moves           |
 | `src/go/`                | Rules, the game record and SGF                      |
 | `src/ui/`                | Pages, written as [Cell][cell] components           |

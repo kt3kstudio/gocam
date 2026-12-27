@@ -2,12 +2,31 @@
 //
 // GOCAM_API_URL: the URL of the Cloudflare Worker
 
+const REPOSITORY = "https://github.com/kt3kstudio/gocam"
+
 const dev = Deno.args.includes("--dev")
 
 async function run(...args: string[]) {
   const { success } = await new Deno.Command(Deno.execPath(), { args }).spawn()
     .status
   if (!success) throw new Error(`Failed: deno ${args.join(" ")}`)
+}
+
+/** Links to the commit which is being built. Empty outside of a repository. */
+async function versionHtml(): Promise<string> {
+  try {
+    const { success, stdout } = await new Deno.Command("git", {
+      args: ["log", "-1", "--format=%H %cd", "--date=format-local:%Y-%m-%d"],
+      env: { TZ: "Asia/Tokyo" },
+      stderr: "null",
+    }).output()
+    const [hash, date] = new TextDecoder().decode(stdout).trim().split(" ")
+    if (!success || !date) return ""
+    return `<a class="hover:underline" href="${REPOSITORY}/commit/${hash}">` +
+      `${hash.slice(0, 7)}</a> <time>${date}</time>`
+  } catch {
+    return ""
+  }
 }
 
 async function build() {
@@ -49,7 +68,11 @@ async function build() {
   const html = await Deno.readTextFile("dist/index.html")
   const meta = '<meta name="gocam-api" content="'
   if (!html.includes(meta)) throw new Error("The API meta tag is missing")
-  await Deno.writeTextFile("dist/index.html", html.replace(meta, meta + api))
+  await Deno.writeTextFile(
+    "dist/index.html",
+    html.replace(meta, meta + api)
+      .replace("<!-- version -->", await versionHtml()),
+  )
 }
 
 await build()

@@ -1,6 +1,6 @@
 import { fromSgfPoint, type Game, moveColor, replay } from "../go/game.ts"
 import { type Color, EMPTY, play, type Position } from "../go/rules.ts"
-import { UNKNOWN } from "./classify.ts"
+import { GLARE, UNKNOWN } from "./classify.ts"
 
 /** How long a new stone has to be seen until it is recorded */
 const MOVE_MS = 600
@@ -70,7 +70,7 @@ export class Tracker {
   /** Trusts the record at `p` more than what is currently seen there. */
   trustRecord(p: number) {
     const v = this.#seen[p]
-    if (v !== UNKNOWN && v !== this.#positions.at(-1)?.stones[p]) {
+    if (v < UNKNOWN && v !== this.#positions.at(-1)?.stones[p]) {
       this.#pending.set(p, v)
     }
   }
@@ -112,6 +112,8 @@ export class Tracker {
   #diff(pos: Position, pending: Map<number, number>): number[] {
     const res: number[] = []
     this.#seen.forEach((v, p) => {
+      // Nothing can be told about points in a glare
+      if (v === GLARE) return
       if (v !== pos.stones[p] && pending.get(p) !== v) res.push(p)
     })
     const known = res.filter((p) => this.#seen[p] !== UNKNOWN)
